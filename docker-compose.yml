@@ -1,0 +1,17 @@
+services:
+  edit-desk:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+    ports:
+      - "${DESK_PORT:-4013}:4013"
+    env_file: .env
+    environment:
+      EDIT_DESK_DATA: /data
+      MEDIA_ROOT: /media
+      DESK_PORT: "4013"
+    volumes:
+      - ./data:/data
+      - ${MEDIA_DIR:?Set MEDIA_DIR in .env to the folder that holds your shows}:/media:ro
+    restart: unless-stopped

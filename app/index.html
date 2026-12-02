@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Edit Desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23d99a3e%22/%3E%3C/svg%3E">
+<style>
+/* Layout: a cutting-room console. Left: the request form (show reel tabs, character, mood chips, song).
+   Right: live sheet preview and the queue of jobs. One column on a phone. */
+:root {
+  --bg: #0f0e0d; --panel: #181614; --raise: #211e1b; --line: #2e2a26; --fg: #eee8df; --muted: #9c9388;
+  --accent: #d99a3e; --ok: #6fbf73; --warn: #e0b04a; --bad: #e0675c;
+  --display: "Archivo Narrow", "Arial Narrow", "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--body); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 60px; padding-top: max(18px, env(safe-area-inset-top)); }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+h1 { font: 700 2rem/1 var(--display); letter-spacing: .02em; margin: 0; text-transform: uppercase; }
+h1 span { color: var(--accent); }
+.sub { color: var(--muted); font-size: .85rem; }
+.grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.k { font: 500 .7rem var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 14px 0 7px; display: block; }
+.k:first-child { margin-top: 0; }
+.shows { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.show.add { color: var(--muted); border-style: dashed; }
+.show small { display: block; font: 400 .65rem var(--mono); text-transform: none; letter-spacing: 0; color: var(--muted); margin-top: 3px; }
+.panel { border: 1px solid var(--line); border-radius: 9px; background: var(--raise); padding: 12px; margin-top: 10px; }
+.panel h3 { font: 700 1rem var(--display); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px; }
+.browser { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; background: var(--panel); }
+.browser button { display: flex; justify-content: space-between; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 7px 10px; cursor: pointer; text-align: left; font-size: .88rem; }
+.browser button:hover { background: var(--raise); }
+.browser .n { font: .7rem var(--mono); color: var(--muted); }
+.bar { height: 6px; background: var(--panel); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.hide { display: none !important; }
+.show { border: 1px solid var(--line); background: var(--raise); border-radius: 8px; padding: 10px 6px; cursor: pointer; text-align: center; font: 700 .95rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+.show[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--raise)); color: #fff; }
+select, input[type=text], textarea { width: 100%; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+textarea { min-height: 70px; resize: vertical; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--raise); border-radius: 999px; padding: 5px 11px; cursor: pointer; font-size: .85rem; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--raise); padding: 7px 12px; cursor: pointer; font-size: .85rem; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #111; font-weight: 600; }
+label.check { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); cursor: pointer; margin-top: 8px; font-size: .9rem; }
+label.check input { margin-top: 3px; accent-color: var(--accent); }
+label.check small { color: var(--muted); display: block; }
+.go { margin-top: 16px; width: 100%; border: 0; border-radius: 9px; background: var(--accent); color: #111; padding: 13px; font: 700 1.05rem var(--display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.go:disabled { opacity: .5; cursor: wait; }
+.toast { margin-top: 10px; font-size: .88rem; color: var(--ok); min-height: 1.2em; }
+.toast.err { color: var(--bad); }
+
+h2 { font: 700 1.15rem var(--display); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 4px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+h2 small { font: 400 .75rem var(--mono); color: var(--muted); text-transform: none; letter-spacing: 0; }
+.scenes { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 10px; }
+.scene { display: grid; grid-template-columns: 22px 64px minmax(0, 1fr); gap: 10px; padding: 9px 10px; background: var(--panel); align-items: start; cursor: pointer; }
+.scene:hover { background: var(--raise); }
+.scene input { accent-color: var(--accent); margin-top: 3px; }
+.scene .ep { font: 500 .72rem var(--mono); color: var(--accent); padding-top: 2px; }
+.scene .what { font-size: .9rem; }
+.scene .meta { font: .7rem var(--mono); color: var(--muted); margin-top: 2px; }
+.stars { color: var(--accent); }
+.empty { color: var(--muted); font-style: italic; padding: 12px 0; }
+
+.jobs { display: grid; gap: 10px; margin-top: 10px; }
+.job { border: 1px solid var(--line); border-radius: 9px; background: var(--raise); padding: 12px; }
+.job > summary { list-style: none; cursor: pointer; }
+.job > summary::-webkit-details-marker { display: none; }
+.job > summary .t::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+.job[open] > summary .t::before { transform: rotate(90deg); }
+.job[open] > summary { padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.pill.new { color: #111; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.job .top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.job .t { font: 700 1rem var(--display); text-transform: uppercase; letter-spacing: .03em; }
+.pill { font: 500 .68rem var(--mono); text-transform: uppercase; letter-spacing: .1em; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.queued { color: var(--muted); } .pill.running { color: var(--warn); } .pill.shortlist { color: #8fb7ff; }
+.pill.done { color: var(--ok); } .pill.failed { color: var(--bad); } .pill.cancelled { color: var(--muted); }
+.job .req { font-size: .82rem; color: var(--muted); margin-top: 4px; }
+.job video { width: 100%; max-width: 270px; aspect-ratio: 9 / 16; background: #000; border-radius: 8px; display: block; margin-top: 10px; }
+.job .res { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 600px) { .job .res { grid-template-columns: minmax(0, 1fr); } }
+.job pre { white-space: pre-wrap; font: .82rem/1.45 var(--body); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 9px; margin: 6px 0; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+a.btn { text-decoration: none; display: inline-block; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 6px 11px; cursor: pointer; font-size: .85rem; }
+.btn.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 600; }
+.cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+.cand { border: 2px solid var(--line); border-radius: 8px; overflow: hidden; cursor: pointer; background: var(--panel); font-size: .78rem; }
+.cand img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #000; }
+.cand div { padding: 6px; }
+.cand[aria-pressed="true"] { border-color: var(--accent); }
+.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--warn); border-top-color: transparent; border-radius: 50%; animation: s 1s linear infinite; vertical-align: -1px; margin-right: 6px; }
+@keyframes s { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.sync { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 9px; font-size: .88rem; }
+label.posted { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); cursor: pointer; font-size: .88rem; }
+label.posted input { accent-color: var(--ok); }
+.mono { font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+details.fold > summary { list-style: none; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .arrow { display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+details.fold[open] > summary .arrow { transform: rotate(90deg); }
+#showBox > summary.k { margin-top: 0; }
+#showBox > summary b { color: var(--accent); font-weight: 600; margin-left: 6px; }
+#showBox > summary small { font: inherit; color: var(--fg); text-transform: none; letter-spacing: .04em; }
+#showBox[open] > summary { margin-bottom: 7px; }
+details.fold.sheet[open] > summary { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Edit <span>Desk</span></h1>
+    <div class="sub">Pick a show, a character and a mood. It finds the shots and cuts the edit for you.</div>
+  </header>
+  <div class="grid">
+    <form class="card" id="form" autocomplete="off">
+      <details class="fold" id="showBox" open><summary class="k"><span class="arrow">▸</span>Show<b id="showName"></b> <small id="whoName"></small></summary>
+      <div class="shows" id="shows"></div>
+      <div class="panel hide" id="addShow">
+        <h3>Add a show</h3>
+        <div class="sub">Point it at a folder of episodes. It finds them, transcribes them with Whisper and writes a scene sheet. Big shows take a few hours; you can use it while it works.</div>
+        <label class="k" for="newName">Name</label><input type="text" id="newName" placeholder="e.g. Twin Peaks">
+        <label class="k" for="newFolder">Folder</label>
+        <div class="row" style="flex-wrap:nowrap"><input type="text" id="newFolder" placeholder="/media/tv/Twin Peaks"><button type="button" class="btn" id="browseBtn">Browse</button></div>
+        <div class="browser hide" id="browser"></div>
+        <label class="k" for="newLayout">Style</label>
+        <select id="newLayout"><option value="framed">Framed: whole picture with text above and below</option><option value="vertical">Vertical: full-screen 9:16 crop</option><option value="letterbox">Letterbox: cinematic 2.35:1 band</option></select>
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn primary" id="addGo">Add and start</button><button type="button" class="btn" id="addCancel">Cancel</button></div>
+        <div class="toast" id="addToast" role="status"></div>
+      </div>
+      <div class="panel hide" id="showState"></div>
+      <div id="whoBox"><label class="k" for="who">Character</label>
+      <select id="who"></select></div></details>
+
+      <span class="k">Mood</span>
+      <div class="chips" id="moods"></div>
+
+      <div id="lookBox"><span class="k">Look</span><div class="chips" id="looks"></div></div>
+
+      <label class="k" for="song">Song</label>
+      <input type="text" id="song" placeholder="e.g. Angel of the Morning. Leave blank and it picks one">
+
+      <span class="k">Length</span>
+      <div class="row">
+        <div class="seg" id="len"><button type="button" data-v="15">15s</button><button type="button" data-v="30" aria-pressed="true">30s</button><button type="button" data-v="45">45s</button><button type="button" data-v="60">60s</button></div>
+      </div>
+
+      <label class="k" for="notes">Anything else</label>
+      <textarea id="notes" placeholder="e.g. only smiling shots, no other people in frame, end on the beach"></textarea>
+
+      <label class="check"><input type="checkbox" id="sound"><span>Keep the dialogue<small>Original audio with word captions instead of a silent music edit.</small></span></label>
+      <label class="check"><input type="checkbox" id="shortlist"><span>Send me the shortlist first<small>It finds and checks the shots, you tick the ones you want, then it builds.</small></span></label>
+
+      <div id="agentBox"><span class="k">Build with</span>
+      <div class="row">
+        <div class="seg" id="agent"><button type="button" data-v="claude">Claude</button><button type="button" data-v="gemini">Gemini</button></div>
+      </div></div>
+
+      <button class="go" id="go" type="submit">Send to Claude</button>
+      <div class="toast" id="toast" role="status"></div>
+    </form>
+
+    <div style="display:grid;gap:18px;min-width:0">
+      <section class="card">
+        <details class="fold sheet"><summary><h2><span><span class="arrow">▸</span>From the sheet</span> <small id="count"></small></h2>
+        <div class="sub">Best matches right now. Tick any you definitely want in the edit.</div></summary>
+        <div class="scenes" id="scenes"></div></details>
+      </section>
+      <section class="card">
+        <h2>Requests <small id="qinfo"></small></h2>
+        <div class="jobs" id="jobs"><p class="empty">No requests yet.</p></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const MOODS = ["optimistic","happy","laughing","funny","sexy","flirty","romantic","tender","proud","confident","heroic","brooding","reflective","sad","crying","grieving","angry","violent","menacing","cold","scared","betrayed","guilty","defiant"];
+const SYN = {optimistic:{hope:1,happy:.6,proud:.5,laugh:.4},happy:{happy:1,laugh:.8,funny:.4,hope:.4},laughing:{laugh:1,happy:.6,funny:.5},funny:{funny:1,laugh:.8},sexy:{sexy:1,flirt:.8,happy:.2},flirty:{flirt:1,sexy:.7},romantic:{love:1,tender:.7,flirt:.5},tender:{tender:1,love:.6},proud:{proud:1,cocky:.5,happy:.3},confident:{cocky:1,proud:.7},heroic:{heroic:1,proud:.4,defiant:.4},brooding:{brooding:1,reflect:.8,sad:.4},reflective:{reflect:1,sad:.3,brooding:.8},sad:{sad:1,grief:.9,cry:.9},crying:{cry:1,sad:.6,grief:.6},grieving:{grief:1,sad:.8,cry:.7},angry:{angry:1,violent:.5,defiant:.3},violent:{violent:1,angry:.5},menacing:{menace:1,cold:.6,violent:.4},cold:{cold:1,menace:.5},scared:{scared:1,anxious:.6},betrayed:{betrayed:1,angry:.4,sad:.4},guilty:{guilt:1,shame:.7},defiant:{defiant:1,angry:.3}};
+const AGENTS = { claude: "Claude", gemini: "Gemini" };
+let SHOWS = {}, MASTER = {}, CONFIG = { agents: ["claude"] }, st = { show: "", who: "", moods: [], looks: [], len: 30, picks: [], agent: "claude" };
+try { Object.assign(st, JSON.parse(localStorage.getItem("desk") || "{}")); } catch (e) {}
+const keep = () => { try { localStorage.setItem("desk", JSON.stringify(st)); } catch (e) {} };
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const epLabel = c => String(c || "").replace(/^[a-z]+(\d\d)e(\d\d)$/, (m, a, b) => +a ? `S${+a}E${+b}` : `Extra ${+b}`);
+const JSONPOST = body => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+async function api(path, opt) { const r = await fetch(path, opt); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); return r.json(); }
+
+function chips(el, list, sel, key) {
+  el.innerHTML = list.map(w => `<button type="button" class="chip" data-${key}="${esc(w)}" aria-pressed="${sel.includes(w)}">${esc(w)}</button>`).join("");
+}
+
+// ---- shows ----
+const ready = s => s && (s.scenes || 0) > 0;
+function showTabs() {
+  $("#shows").innerHTML = Object.entries(SHOWS).map(([k, v]) => {
+    const note = v.status === "ready" ? "" : v.status === "error" ? "needs a look" : v.status === "paused" ? "paused" : "indexing…";
+    return `<button type="button" class="show" data-show="${k}" aria-pressed="${k === st.show}">${esc(v.name.replace(/^The /, ""))}${note ? `<small>${note}</small>` : ""}</button>`;
+  }).join("") + `<button type="button" class="show add" id="addBtn">+ Add a show</button>`;
+}
+function showState() {
+  const s = SHOWS[st.show], box = $("#showState");
+  if (!s || s.status === "ready") { box.classList.add("hide"); return; }
+  const total = s.total || 0, t = s.transcribed || 0, sh = s.sheeted || 0;
+  const pct = total ? Math.round(((t + sh) / (2 * total)) * 100) : 2;
+  let html = `<h3>${esc(s.name)}</h3><div class="mono">${esc(s.media)}</div>`;
+  if (s.status === "error") html += `<div class="req" style="color:var(--bad)">${esc(s.error || "Something went wrong.")}</div><div class="actions"><button class="btn primary" data-showact="retry">Try again</button><button class="btn" data-showact="delete">Remove show</button></div>`;
+  else {
+    html += `<div class="bar"><i style="width:${pct}%"></i></div><div class="req">${s.status === "paused" ? "Paused." : (s.status !== "new" ? '<span class="spin"></span>' : "") + esc(s.step || "Waiting for the worker…")}</div>
+      <div class="mono">${total ? `${total} episodes · ${t} transcribed · ${sh} in the scene sheet` : ""}${(s.skipped || []).length ? ` · ${s.skipped.length} skipped` : ""}</div>
+      ${ready(s) ? `<div class="sub" style="margin-top:6px">You can ask for edits now. It uses the episodes done so far.</div>` : ""}
+      <div class="actions">${s.status === "paused" ? `<button class="btn primary" data-showact="resume">Carry on</button>` : `<button class="btn" data-showact="pause">Pause</button>`}<button class="btn" data-showact="delete">Remove show</button></div>`;
+  }
+  box.innerHTML = html; box.classList.remove("hide");
+}
+function whoName() { const o = $("#who").selectedOptions[0]; $("#whoName").textContent = st.show ? "· " + (o && o.value ? o.textContent.replace(/ · \d+$/, "") : "Anyone") : ""; }
+async function loadShow(force) {
+  showTabs();
+  const s = SHOWS[st.show];
+  $("#showName").textContent = s ? s.name.replace(/^The /, "") : "";
+  if (!s) { $("#whoBox").classList.add("hide"); $("#go").disabled = true; whoName(); showState(); preview(); return; }
+  document.documentElement.style.setProperty("--accent", s.accent);
+  showState();
+  if (force || !MASTER[st.show]) MASTER[st.show] = await api(`/api/master/${st.show}`);
+  const m = MASTER[st.show];
+  const cast = m.cast.filter(c => c.scenes >= 2).slice(0, 60);
+  if (st.who && !cast.some(c => c.id === st.who)) st.who = "";
+  $("#who").innerHTML = `<option value="">Anyone</option>` + cast.map(c => `<option value="${esc(c.id)}" ${c.id === st.who ? "selected" : ""}>${esc(c.name)} · ${c.scenes}</option>`).join("");
+  $("#whoBox").classList.toggle("hide", !cast.length);
+  whoName();
+  const looks = (m.looks || []).filter(l => m.scenes.filter(x => (x.look || []).includes(l)).length >= 3).slice(0, 40);
+  st.looks = st.looks.filter(l => looks.includes(l));
+  $("#lookBox").hidden = !looks.length;
+  chips($("#moods"), MOODS, st.moods, "mood");
+  chips($("#looks"), looks, st.looks, "look");
+  document.querySelectorAll("#len button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === st.len));
+  $("#go").disabled = !ready(s);
+  showAgent();
+  preview();
+}
+
+// ---- add a show ----
+async function browse(path) {
+  const b = $("#browser"); b.classList.remove("hide");
+  try {
+    const r = await api("/api/browse?path=" + encodeURIComponent(path || ""));
+    if (r.error) { b.innerHTML = `<div class="empty" style="padding:10px">${esc(r.error)}</div>`; return; }
+    $("#newFolder").value = r.path;
+    if (!$("#newName").value && r.videos) $("#newName").value = r.path.split("/").pop().replace(/\s*[\(\[{].*$/, "");
+    b.innerHTML = (r.parent ? `<button type="button" data-browse="${esc(r.parent)}">⬑ up</button>` : "")
+      + `<button type="button" disabled><b>${esc(r.path)}</b><span class="n">${r.videos} videos</span></button>`
+      + r.dirs.map(d => `<button type="button" data-browse="${esc(d.path)}"><span>📁 ${esc(d.name)}</span><span class="n">${d.videos ? d.videos + " videos" : ""}</span></button>`).join("");
+  } catch (e) { b.innerHTML = `<div class="empty" style="padding:10px">${esc(e.message)}</div>`; }
+}
+function openAdd(on) { $("#addShow").classList.toggle("hide", !on); if (on) { $("#showState").classList.add("hide"); $("#newName").focus(); } else showState(); }
+
+// ---- the sheet preview ----
+function score(s) {
+  const want = {}; for (const w of st.moods) for (const [k, v] of Object.entries(SYN[w] || {})) want[k] = Math.max(want[k] || 0, v);
+  const pool = st.who ? [st.who] : Object.keys(s.moods); let best = 0;
+  for (const w of pool) {
+    const m = s.moods[w];
+    if (!m) { if (st.who && s.chars.includes(st.who) && !Object.keys(want).length) best = Math.max(best, .1); continue; }
+    best = Math.max(best, Object.keys(want).length ? Object.entries(want).reduce((a, [k, v]) => a + v * (m[k] || 0) / 3, 0) : .4);
+  }
+  if (st.looks.length) {
+    const hit = st.looks.filter(l => (s.look || []).includes(l)).length; if (!hit) return 0; best = (best || .3) * (1 + .5 * hit);
+  }
+  return best * (.55 + .09 * s.rating);
+}
+function preview() {
+  const m = MASTER[st.show];
+  if (!m || !m.scenes.length) { $("#count").textContent = ""; $("#scenes").innerHTML = `<p class="empty" style="background:var(--panel);margin:0;padding:12px">${st.show ? "The scene sheet is still being written." : "Add a show to start."}</p>`; return; }
+  const ranked = m.scenes.map(s => [score(s), s]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 14);
+  $("#count").textContent = `${m.scenes.length} scenes`;
+  $("#scenes").innerHTML = ranked.length ? ranked.map(([sc, s]) => `<label class="scene"><input type="checkbox" data-pick="${esc(s.id)}" ${st.picks.includes(s.id) ? "checked" : ""}>
+    <span class="ep">${epLabel(s.ep)}<br>≈${mmss(s.time || 0)}</span>
+    <span><span class="what">${esc(s.what)}</span><div class="meta">${esc(s.title)} · <span class="stars">${"★".repeat(s.rating)}</span>${(s.look || []).length ? " · " + esc(s.look.join(" ")) : ""}</div></span></label>`).join("")
+    : `<p class="empty" style="background:var(--panel);margin:0;padding:12px">Nothing in the sheet matches. Try fewer moods, or just send it and it will search wider.</p>`;
+}
+
+// ---- requests ----
+const STATUS = { queued: "Queued", running: "Building", shortlist: "Pick your shots", done: "Ready", failed: "Failed", cancelled: "Cancelled" };
+function capWith(c, n) {
+  if (!c) return "";
+  const tags = c.match(/#[\p{L}\p{N}_]+/gu) || [];
+  const text = c.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  return tags.length ? text + "\n\n" + tags.slice(0, n).join(" ") : text;
+}
+function showAgent() {
+  const av = CONFIG.agents.length ? CONFIG.agents : ["claude"];
+  if (!av.includes(st.agent)) st.agent = av[0];
+  $("#agentBox").classList.toggle("hide", av.length < 2);
+  document.querySelectorAll("#agent button").forEach(b => { b.classList.toggle("hide", !av.includes(b.dataset.v)); b.setAttribute("aria-pressed", b.dataset.v === st.agent); });
+  $("#go").textContent = "Send to " + AGENTS[st.agent];
+}
+function jobHtml(r) {
+  const res = r.result || {}, show = SHOWS[r.show] || { name: r.show };
+  const what = [r.character || "anyone", ...(r.moods || [])].join(" · ");
+  const took = r.started ? Math.round(((r.finished || Date.now() / 1000) - r.started) / 60) + " min" : "";
+  let body = "";
+  if (r.status === "running") body = `<div class="req"><span class="spin"></span>${AGENTS[r.agent] || "Claude"} is finding and checking shots${took ? " · " + took : ""}.</div>`;
+  if (r.status === "queued") body = `<div class="req">Waiting for the worker.</div><div class="actions"><button class="btn" data-act="cancel" data-id="${r.id}">Cancel</button></div>`;
+  if (r.status === "shortlist") {
+    body = `<div class="req">${esc(res.summary || "")}</div><div class="cands" data-for="${r.id}">${(res.candidates || []).map(c => `<button type="button" class="cand" data-cand="${esc(c.id)}" aria-pressed="false">
+      ${c.thumb ? `<img src="/files/${r.id}/${esc(String(c.thumb).split("/").pop())}" alt="">` : ""}<div><b>${epLabel(c.ep)}</b> ${esc(c.what || "")}</div></button>`).join("")}</div>
+      <div class="actions"><button class="btn primary" data-act="approve" data-id="${r.id}">Build with ticked shots</button><button class="btn" data-act="cancel" data-id="${r.id}">Cancel</button></div>`;
+  }
+  if (r.status === "done") {
+    const ms = res.music_start || {}, cuts = (r.cuts || []).slice(0, 7);
+    const cutTxt = cuts.length > 1 ? cuts.map(c => c.toFixed(1) + "s").join(" · ") : "";
+    const vid = res.file && /^out\/\w+\/[\w.-]+\.mp4$/.test(res.file) ? "/video/" + res.file : "";
+    body = `<div class="res"><div>${vid ? `<video src="${esc(vid)}" controls playsinline preload="metadata"></video>` : ""}</div>
+    <div><div class="req">${esc(res.summary || "")}</div>
+    <span class="k">Song</span><div>${esc(res.song || "")} ${res.bpm ? `<span class="mono">${res.bpm} bpm · ${res.duration || "?"}s</span>` : ""}</div>
+    ${res.song && !/original sound|no music/i.test(res.song) ? `<span class="k">Start the song</span><div class="sync">
+      ${ms.cue ? `<div>Line up <b>${esc(ms.cue)}</b>${ms.at ? ` <span class="mono">(≈${esc(ms.at)} into the song)</span>` : ""} with the very first frame.</div>` : `<div>Line up a strong first beat with the very first frame.</div>`}
+      ${cutTxt ? `<div class="mono" style="margin-top:6px">Cuts at ${cutTxt}…</div><div class="sub" style="margin-top:4px">Check the 2nd cut lands on a beat; if it's early or late, nudge the song a fraction of a second.</div>` : ""}</div>` : ""}
+    <span class="k">Caption</span><pre>${esc(capWith(res.caption, 5))}</pre>
+    <div class="actions"><button class="btn" data-copy="${esc(capWith(res.caption, 5))}">Copy caption</button>${vid ? `<a class="btn" href="${esc(vid)}?dl=1">Download video</a>` : ""}
+      <label class="posted"><input type="checkbox" data-posted="1" data-id="${r.id}" ${r.posted === true ? "checked" : ""}> Posted</label></div>
+    ${res.uploaded ? `<span class="k">Saved to</span><div class="mono">${esc(res.uploaded)}</div>` : ""}</div></div>`;
+  }
+  if (r.status === "failed") body = `<div class="req">${esc(res.summary || "It stopped without a result.")}</div><div class="actions"><button class="btn" data-act="retry" data-id="${r.id}">Try again</button>${CONFIG.agents.filter(a => a !== r.agent).map(a => `<button class="btn primary" data-act="retry" data-agent="${a}" data-id="${r.id}">Try with ${AGENTS[a]}</button>`).join("")}</div>`;
+  const isPosted = r.posted === true, isNew = r.status === "done" && !isPosted;
+  return `<details class="job" data-job="${r.id}"><summary><div class="top"><span class="t">${esc(res.title || show.name)}</span><span>${isNew ? '<span class="pill new" title="Not posted yet">● New</span> ' : ""}${isPosted ? '<span class="pill done">Posted ✓</span> ' : ""}<span class="pill ${r.status}">${STATUS[r.status] || esc(r.status)}</span></span></div>
+    <div class="req">${esc(show.name)} · ${esc(what)}${r.song ? " · 🎵 " + esc(r.song) : ""} · ${r.length}s${r.with_sound ? " · with dialogue" : ""}${r.phase === "shortlist" ? " · shortlist first" : ""}</div></summary>${body}</details>`;
+}
+
+const OPEN = new Set();
+document.addEventListener("toggle", ev => { const d = ev.target; if (d.matches && d.matches("details.job")) d.open ? OPEN.add(d.dataset.job) : OPEN.delete(d.dataset.job); }, true);
+async function refresh() {
+  try {
+    const [list, shows] = await Promise.all([api("/api/requests"), api("/api/shows")]);
+    const before = JSON.stringify(SHOWS[st.show] || {});
+    SHOWS = shows;
+    const now = SHOWS[st.show];
+    if (now && JSON.stringify(now) !== before) { if ((now.scenes || 0) !== (JSON.parse(before).scenes || 0)) await loadShow(true); else { showTabs(); if ($("#addShow").classList.contains("hide")) showState(); } }
+    else if (!now && st.show) { st.show = Object.keys(SHOWS)[0] || ""; keep(); await loadShow(); }
+    else showTabs();
+    const busy = list.filter(r => r.status === "running" || r.status === "queued").length;
+    $("#qinfo").textContent = busy ? `${busy} in progress` : "";
+    const open = new Set([...document.querySelectorAll(".cand[aria-pressed=true]")].map(b => b.closest(".cands").dataset.for + ":" + b.dataset.cand));
+    const html = list.length ? list.map(jobHtml).join("") : `<p class="empty">No requests yet.</p>`;
+    if (html !== $("#jobs").dataset.last) {
+      $("#jobs").innerHTML = html; $("#jobs").dataset.last = html;
+      document.querySelectorAll("details.job").forEach(d => { if (OPEN.has(d.dataset.job)) d.open = true; });
+      document.querySelectorAll(".cand").forEach(b => { if (open.has(b.closest(".cands").dataset.for + ":" + b.dataset.cand)) b.setAttribute("aria-pressed", "true"); });
+    }
+  } catch (e) { $("#qinfo").textContent = "can't reach the desk"; }
+}
+
+document.addEventListener("click", async ev => {
+  const t = ev.target;
+  if (t.closest("#addBtn")) { openAdd(true); return; }
+  if (t.id === "addCancel") { openAdd(false); return; }
+  if (t.id === "browseBtn") { browse($("#newFolder").value); return; }
+  const bb = t.closest("[data-browse]"); if (bb) { browse(bb.dataset.browse); return; }
+  if (t.id === "addGo") {
+    const toast = $("#addToast"); toast.className = "toast"; toast.textContent = ""; t.disabled = true;
+    try {
+      const r = await api("/api/shows", JSONPOST({ name: $("#newName").value, folder: $("#newFolder").value, layout: $("#newLayout").value }));
+      st.show = r.id; st.who = ""; st.picks = []; keep(); SHOWS = await api("/api/shows");
+      $("#newName").value = ""; $("#newFolder").value = ""; $("#browser").classList.add("hide"); openAdd(false); await loadShow();
+    } catch (e) { toast.className = "toast err"; toast.textContent = e.message; }
+    t.disabled = false; return;
+  }
+  if (t.dataset.showact) {
+    if (t.dataset.showact === "delete" && !confirm("Remove this show and its scene sheet? Your video files are not touched.")) return;
+    t.disabled = true;
+    try { SHOWS = await api(`/api/shows/${st.show}/${t.dataset.showact}`, JSONPOST()); } catch (e) { alert(e.message); }
+    if (!SHOWS[st.show]) { delete MASTER[st.show]; st.show = Object.keys(SHOWS)[0] || ""; keep(); }
+    await loadShow(); return;
+  }
+  const show = t.closest(".show[data-show]"); if (show) { st.show = show.dataset.show; st.picks = []; keep(); openAdd(false); loadShow(); return; }
+  if (t.dataset.mood) { const w = t.dataset.mood; st.moods = st.moods.includes(w) ? st.moods.filter(x => x !== w) : [...st.moods, w]; t.setAttribute("aria-pressed", st.moods.includes(w)); keep(); preview(); return; }
+  if (t.dataset.look) { const w = t.dataset.look; st.looks = st.looks.includes(w) ? st.looks.filter(x => x !== w) : [...st.looks, w]; t.setAttribute("aria-pressed", st.looks.includes(w)); keep(); preview(); return; }
+  const ab = t.closest("#agent button"); if (ab) { st.agent = ab.dataset.v; keep(); showAgent(); return; }
+  const lb = t.closest("#len button"); if (lb) { st.len = +lb.dataset.v; keep(); document.querySelectorAll("#len button").forEach(b => b.setAttribute("aria-pressed", b === lb)); return; }
+  const cand = t.closest(".cand"); if (cand) { cand.setAttribute("aria-pressed", cand.getAttribute("aria-pressed") !== "true"); return; }
+  if (t.dataset.copy !== undefined) { try { await navigator.clipboard.writeText(t.dataset.copy); t.textContent = "Copied"; } catch (e) { t.textContent = "Select the text above to copy"; } return; }
+  if (t.dataset.act) {
+    const id = t.dataset.id, body = {};
+    if (t.dataset.agent) body.agent = t.dataset.agent;
+    if (t.dataset.act === "approve") {
+      body.approved = [...document.querySelectorAll(`.cands[data-for="${id}"] .cand[aria-pressed=true]`)].map(b => b.dataset.cand);
+      if (!body.approved.length) { t.textContent = "Tick at least one shot"; return; }
+    }
+    t.disabled = true;
+    try { await api(`/api/requests/${id}/${t.dataset.act}`, JSONPOST(body)); } catch (e) { alert(e.message); }
+    refresh();
+  }
+});
+document.addEventListener("change", ev => {
+  if (ev.target.id === "who") { st.who = ev.target.value; keep(); whoName(); preview(); }
+  if (ev.target.dataset.posted) { api(`/api/requests/${ev.target.dataset.id}/posted`, JSONPOST({ value: ev.target.checked })).then(refresh).catch(e => alert(e.message)); return; }
+  if (ev.target.dataset.pick) { const id = ev.target.dataset.pick; st.picks = ev.target.checked ? [...st.picks, id] : st.picks.filter(x => x !== id); keep(); }
+});
+$("#form").addEventListener("submit", async ev => {
+  ev.preventDefault(); const go = $("#go"), toast = $("#toast"); go.disabled = true; toast.className = "toast"; toast.textContent = "";
+  try {
+    await api("/api/requests", JSONPOST({
+      show: st.show, character: st.who, moods: st.moods, looks: st.looks, song: $("#song").value,
+      length: st.len, notes: $("#notes").value, with_sound: $("#sound").checked, shortlist_first: $("#shortlist").checked, must_include: st.picks, agent: st.agent }));
+    toast.textContent = CONFIG.notify && CONFIG.notify !== "none" ? "Sent. You'll get a notification when it's ready." : "Sent. It shows up under Requests when it's ready.";
+    $("#notes").value = ""; st.picks = []; keep(); preview(); refresh();
+  } catch (e) { toast.className = "toast err"; toast.textContent = "Couldn't send: " + e.message; }
+  go.disabled = !ready(SHOWS[st.show]);
+});
+
+(async () => {
+  [CONFIG, SHOWS] = await Promise.all([api("/api/config"), api("/api/shows")]);
+  if (!SHOWS[st.show]) st.show = Object.keys(SHOWS)[0] || "";
+  await loadShow();
+  if (!Object.keys(SHOWS).length) openAdd(true);
+  refresh(); setInterval(refresh, 8000);
+})();
+</script>
+</body>
+</html>

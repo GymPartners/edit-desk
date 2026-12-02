@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# desk TOOL [ARGS]  runs an Edit Desk engine tool with the project's Python.  `desk` alone lists the tools.
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+PY="$ROOT/.venv/bin/python"; [ -x "$PY" ] || PY=python3
+if [ -z "$1" ]; then
+  echo "tools:"; for d in engine engine/guides engine/tools; do
+    for f in "$ROOT/$d"/*.py; do n=$(basename "$f" .py); [ "$n" = paths ] || echo "  $n"; done; done; exit 0
+fi
+tool="$1"; shift
+for d in engine engine/guides engine/tools; do
+  [ -f "$ROOT/$d/$tool.py" ] && exec "$PY" "$ROOT/$d/$tool.py" "$@"
+done
+echo "desk: unknown tool '$tool' (run 'desk' to list them)" >&2; exit 1
